@@ -1,0 +1,2 @@
+El aprendizaje automático es una rama de la inteligencia artificial que se centra en desarrollar sistemas que pueden aprender de los datos.
+Los modelos de embeddings transforman texto en vectores numéricos que capturan significado semántico.
