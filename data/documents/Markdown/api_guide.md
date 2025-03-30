@@ -1,11 +1,21 @@
 ---
-api_version: 1.2.0
-dependencies: [requests>=2.25, numpy]
+api_version: 2.1.0
+dependencies:
+  - jwt
+  - cryptography
 ---
 
-# API Client Guide
+# API Documentation
 
-## Authentication
+## Authentication Flow
+
 ```python
-import client
-api = client.API(key="YOUR_KEY")
+from api_client import Auth
+auth = Auth()
+token = auth.login(username, password)
+
+## Dependencies
+
+JWT for token handling
+
+Cryptography for encryption

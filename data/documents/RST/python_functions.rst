@@ -1,9 +1,6 @@
 Python Functions
 ===============
 
-.. contents::
-   :local:
-
 Basic Usage
 ----------
 .. py:function:: sum(a, b)
@@ -15,9 +12,11 @@ Basic Usage
        >>> sum(2, 3)
        5
 
-Advanced
--------
-.. py:function:: decorator(func)
-   :version: 3.8+
+Authentication
+--------------
+.. py:function:: authenticate(username, password)
+   :module: auth
 
-   Decorator example with parameters.
+   Handles user authentication.
+
+   Returns JWT token on success.

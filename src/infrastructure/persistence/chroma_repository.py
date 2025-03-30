@@ -13,15 +13,18 @@ class ChromaDocumentRepository(IDocumentRepository):
             path=db_path, settings=Settings(anonymized_telemetry=False)
         )
         self.collection = self.client.get_or_create_collection(
-            name=collection_name, metadata={"hnsw:space": "cosine"}
+            name=collection_name,
+            metadata={"hnsw:space": "cosine"},
+            embedding_function=None,
         )
 
     def add_document(self, document: TechnicalDocument, embedding: np.ndarray) -> str:
+        metadata = self._create_metadata(document)
         try:
             self.collection.add(
                 ids=[document.id],
                 documents=[document.content],
-                metadatas=[self._create_metadata(document)],
+                metadatas=[metadata],
                 embeddings=[embedding.tolist()],
             )
             return document.id
@@ -62,7 +65,9 @@ class ChromaDocumentRepository(IDocumentRepository):
             "source": document.source or "",
             "file_path": document.file_path,
             "last_updated": (
-                document.last_updated.isoformat() if document.last_updated else ""
+                document.last_updated.isoformat()
+                if hasattr(document.last_updated, "isoformat")
+                else ""
             ),
         }
 
@@ -70,31 +75,36 @@ class ChromaDocumentRepository(IDocumentRepository):
         documents = []
         for i in range(len(results["ids"][0])):
             metadata = results["metadatas"][0][i]
+            try:
+                last_updated = (
+                    datetime.fromisoformat(metadata["last_updated"])
+                    if metadata.get("last_updated")
+                    else None
+                )
+            except (ValueError, AttributeError):
+                last_updated = None
+
             documents.append(
                 TechnicalDocument(
                     id=results["ids"][0][i],
                     content=results["documents"][0][i],
-                    title=metadata["title"],
-                    file_path=metadata["file_path"],
-                    document_type=DocumentType(metadata["type"]),
-                    last_updated=(
-                        datetime.fromisoformat(metadata["last_updated"])
-                        if metadata["last_updated"]
-                        else None
-                    ),
+                    title=metadata.get("title", ""),
+                    file_path=metadata.get("file_path", ""),
+                    document_type=DocumentType(metadata.get("type", "markdown")),
+                    last_updated=last_updated,
                     metadata=metadata,
-                    version=metadata["version"] or None,
+                    version=metadata.get("version"),
                     dependencies=(
-                        metadata["dependencies"].split(",")
-                        if metadata["dependencies"]
-                        else None
+                        metadata.get("dependencies", "").split(",")
+                        if metadata.get("dependencies")
+                        else []
                     ),
                     api_references=(
-                        metadata["api_refs"].split(",")
-                        if metadata["api_refs"]
-                        else None
+                        metadata.get("api_refs", "").split(",")
+                        if metadata.get("api_refs")
+                        else []
                     ),
-                    source=metadata["source"] or None,
+                    source=metadata.get("source"),
                 )
             )
         return documents

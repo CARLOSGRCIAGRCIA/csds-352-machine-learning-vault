@@ -1,7 +1,7 @@
 from typing import Generator
 from infrastructure.persistence import ChromaDocumentRepository
-from domain.services import SentenceTransformerEmbeddingService
 from api.core.config import settings
+from domain.services import TechnicalDocEmbeddingService
 
 
 def get_db() -> Generator:
@@ -13,7 +13,7 @@ def get_db() -> Generator:
 
 
 def get_embedding_service() -> Generator:
-    service = SentenceTransformerEmbeddingService(settings.EMBEDDING_MODEL)
+    service = TechnicalDocEmbeddingService(settings.EMBEDDING_MODEL)
     try:
         yield service
     finally:

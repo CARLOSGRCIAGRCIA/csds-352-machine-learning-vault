@@ -1,9 +1,9 @@
 import frontmatter
-from typing import Dict, Any
+import yaml
 from pathlib import Path
-from domain.entities import TechnicalDocument, DocumentType
 from datetime import datetime
-import uuid
+from domain.entities import TechnicalDocument, DocumentType
+from typing import Dict, Any
 
 
 class MarkdownHandler:
@@ -11,7 +11,6 @@ class MarkdownHandler:
         self.source = source
 
     def parse(self, file_path: str) -> TechnicalDocument:
-        """Parse a markdown file with optional frontmatter"""
         path = Path(file_path)
         with open(file_path, "r", encoding="utf-8") as f:
             content = f.read()
@@ -20,16 +19,29 @@ class MarkdownHandler:
             post = frontmatter.loads(content)
             metadata = post.metadata
             content = post.content
-        except:
+
+            if "dependencies" in metadata:
+                if isinstance(metadata["dependencies"], str):
+                    metadata["dependencies"] = [
+                        d.strip() for d in metadata["dependencies"].split(",")
+                    ]
+                elif not isinstance(metadata["dependencies"], list):
+                    metadata["dependencies"] = []
+        except (yaml.YAMLError, Exception):
             metadata = {}
 
+        try:
+            last_updated = datetime.fromtimestamp(path.stat().st_mtime)
+        except:
+            last_updated = datetime.now()
+
         return TechnicalDocument(
-            id=f"md-{uuid.uuid4().hex}",
+            id=f"md-{path.stem}",
             content=content,
             title=metadata.get("title", path.stem),
-            file_path=str(file_path),
+            file_path=str(path),
             document_type=DocumentType.MARKDOWN,
-            last_updated=datetime.fromtimestamp(path.stat().st_mtime),
+            last_updated=last_updated,
             metadata=metadata,
             version=metadata.get("version"),
             dependencies=metadata.get("dependencies", []),

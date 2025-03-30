@@ -3,11 +3,11 @@ from rich.console import Console
 from rich.progress import track
 from pathlib import Path
 from typing import List, Optional
-
+from domain.services.embedding_service import TechnicalDocEmbeddingService
 from domain.entities import DocumentType
 from application.commands import ProcessDocumentsCommand, SearchDocumentsCommand
 from infrastructure.persistence import ChromaDocumentRepository
-from domain.services import SentenceTransformerEmbeddingService
+
 from infrastructure.file_handlers import (
     MarkdownHandler,
     RSTHandler,
@@ -38,7 +38,7 @@ def process(
     """Process technical documentation from a directory"""
     try:
         repo = ChromaDocumentRepository(db_path)
-        embedding_service = SentenceTransformerEmbeddingService()
+        embedding_service = TechnicalDocEmbeddingService()
         command = ProcessDocumentsCommand(repo, embedding_service)
 
         documents = []
@@ -80,7 +80,7 @@ def search(
     """Search technical documentation"""
     try:
         repo = ChromaDocumentRepository(db_path)
-        embedding_service = SentenceTransformerEmbeddingService()
+        embedding_service = TechnicalDocEmbeddingService()
         command = SearchDocumentsCommand(repo, embedding_service)
 
         filters = {}

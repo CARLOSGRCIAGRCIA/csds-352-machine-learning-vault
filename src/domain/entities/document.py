@@ -1,7 +1,7 @@
-from enum import Enum
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional, List
+from enum import Enum
 
 
 class DocumentType(str, Enum):
@@ -19,12 +19,17 @@ class TechnicalDocument:
     title: str
     file_path: str
     document_type: DocumentType
-    last_updated: datetime
-    metadata: dict
+    last_updated: Optional[datetime] = None  # Hacer opcional
+    metadata: Optional[dict] = None
     version: Optional[str] = None
     dependencies: Optional[List[str]] = None
     api_references: Optional[List[str]] = None
     source: Optional[str] = None
+
+    def __post_init__(self):
+        self.metadata = self.metadata or {}
+        self.dependencies = self.dependencies or []
+        self.api_references = self.api_references or []
 
     def get_technical_context(self) -> str:
         """Genera contexto técnico para embeddings"""

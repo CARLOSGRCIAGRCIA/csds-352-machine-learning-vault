@@ -3,6 +3,10 @@ from typing import List
 from domain.entities import TechnicalDocument
 from domain.services import IEmbeddingService
 from domain.repositories import IDocumentRepository
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -12,29 +16,29 @@ class ProcessDocumentsCommand:
 
     def execute(self, documents: List[TechnicalDocument]) -> List[str]:
         processed_ids = []
-        for doc in documents:
-            try:
-                embedding = self.embedding_service.generate_document_embedding(doc)
-                doc_id = self.document_repository.add_document(doc, embedding)
-                processed_ids.append(doc_id)
-            except Exception as e:
-                print(f"Failed to process document {doc.id}: {str(e)}")
-                continue
-        return processed_ids
+        try:
+            # Generar embeddings por lotes
+            embeddings = self.embedding_service.generate_batch_embeddings(documents)
 
-    def execute_batch(
-        self, documents: List[TechnicalDocument], batch_size: int = 32
-    ) -> List[str]:
-        processed_ids = []
-        for i in range(0, len(documents), batch_size):
-            batch = documents[i : i + batch_size]
-            embeddings = self.embedding_service.generate_batch_embeddings(
-                [doc.get_technical_context() for doc in batch]
-            )
-            for doc, emb in zip(batch, embeddings):
+            for doc, emb in zip(documents, embeddings):
                 try:
                     doc_id = self.document_repository.add_document(doc, emb)
                     processed_ids.append(doc_id)
                 except Exception as e:
-                    print(f"Failed to process document {doc.id}: {str(e)}")
-        return processed_ids
+                    logger.error(f"Failed to store document {doc.id}: {str(e)}")
+
+            logger.info(f"Processed {len(processed_ids)}/{len(documents)} documents")
+            return processed_ids
+        except Exception as e:
+            logger.error(f"Processing failed: {str(e)}")
+            raise
+
+    def execute_batch(
+        self, documents: List[TechnicalDocument], batch_size: int = 32
+    ) -> List[str]:
+        all_processed = []
+        for i in range(0, len(documents), batch_size):
+            batch = documents[i : i + batch_size]
+            processed = self.execute(batch)
+            all_processed.extend(processed)
+        return all_processed

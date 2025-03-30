@@ -1,40 +1,88 @@
-from typing import Dict
-from pathlib import Path
+from pypdf import PdfReader
+from pdfminer.high_level import extract_text
+import io
+import logging
 from domain.entities import TechnicalDocument, DocumentType
 from datetime import datetime
-import uuid
-from pypdf import PdfReader
+from typing import Optional
+from pathlib import Path
 
 
 class PDFHandler:
     def __init__(self, source: str = "unknown"):
         self.source = source
+        self.logger = logging.getLogger(__name__)
 
-    def parse(self, file_path: str) -> TechnicalDocument:
-        """Parse a PDF file"""
-        path = Path(file_path)
-
+    def parse(self, file_path: str) -> Optional[TechnicalDocument]:
+        """Improved PDF parsing with multiple extraction methods"""
         try:
-            reader = PdfReader(file_path)
-            text = ""
-            for page in reader.pages:
-                text += page.extract_text() + "\n"
+            text = self._extract_with_pypdf(file_path)
 
-            metadata = reader.metadata or {}
-            title = metadata.get("/Title", path.stem)
+            if not text.strip():
+                text = self._extract_with_pdfminer(file_path)
+
+            if not text.strip():
+                text = self._extract_with_ocr(file_path)
+
+            if not text.strip():
+                raise ValueError("PDF contains no extractable text")
 
             return TechnicalDocument(
-                id=f"pdf-{uuid.uuid4().hex}",
+                id=f"pdf-{Path(file_path).stem}",
                 content=text,
-                title=title,
-                file_path=str(file_path),
+                title=self._extract_title(file_path),
+                file_path=file_path,
                 document_type=DocumentType.PDF,
-                last_updated=datetime.fromtimestamp(path.stat().st_mtime),
-                metadata=dict(metadata),
-                version=None,
-                dependencies=[],
-                api_references=[],
+                last_updated=datetime.fromtimestamp(Path(file_path).stat().st_mtime),
+                metadata={},
                 source=self.source,
             )
         except Exception as e:
-            raise ValueError(f"Failed to parse PDF: {str(e)}")
+            self.logger.error(f"Failed to parse PDF {file_path}: {str(e)}")
+            return None
+
+    def _extract_with_pypdf(self, file_path: str) -> str:
+        """Extract text using PyPDF"""
+        text = ""
+        try:
+            reader = PdfReader(file_path)
+            for page in reader.pages:
+                text += page.extract_text() or ""
+        except Exception:
+            text = ""
+        return text
+
+    def _extract_with_pdfminer(self, file_path: str) -> str:
+        """Extract text using pdfminer"""
+        try:
+            return extract_text(file_path)
+        except Exception:
+            return ""
+
+    def _extract_with_ocr(self, file_path: str) -> str:
+        """Extract text using OCR (optional)"""
+        try:
+            import pytesseract
+            from PIL import Image
+            import pdf2image
+
+            images = pdf2image.convert_from_path(file_path)
+            text = ""
+            for image in images:
+                text += pytesseract.image_to_string(image) + "\n"
+            return text
+        except ImportError:
+            self.logger.warning(
+                "OCR dependencies not installed. Install with: pip install pytesseract pdf2image"
+            )
+            return ""
+        except Exception:
+            return ""
+
+    def _extract_title(self, file_path: str) -> str:
+        """Extract title from PDF metadata"""
+        try:
+            reader = PdfReader(file_path)
+            return reader.metadata.get("/Title", Path(file_path).stem)
+        except Exception:
+            return Path(file_path).stem
