@@ -6,10 +6,10 @@ load_dotenv()
 
 
 class Settings:
-    PROJECT_NAME = "Machine Learning Vault"
-    VERSION = "0.1.0"
+    PROJECT_NAME = "Technical Documentation Manager"
+    VERSION = "1.0.0"
 
-    CHROMA_DB_PATH = os.getenv("CHROMA_DB_PATH", "data/chroma_db")
+    CHROMA_DB_PATH = os.getenv("CHROMA_DB_PATH", "data/tech_docs_db")
     DOCUMENTS_DIR = os.getenv("DOCUMENTS_DIR", "data/documents")
 
     EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")

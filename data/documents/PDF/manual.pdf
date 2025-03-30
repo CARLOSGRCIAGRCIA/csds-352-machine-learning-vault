@@ -1,0 +1,9 @@
+TensorFlow 2.0 Manual
+=====================
+
+Chapter 3: Layers API
+---------------------
+tf.keras.layers.Dense(
+    units, activation=None, use_bias=True,
+    kernel_initializer='glorot_uniform'
+)
