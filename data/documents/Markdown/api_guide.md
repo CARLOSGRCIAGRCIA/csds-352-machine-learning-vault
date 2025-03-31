@@ -14,8 +14,3 @@ from api_client import Auth
 auth = Auth()
 token = auth.login(username, password)
 
-## Dependencies
-
-JWT for token handling
-
-Cryptography for encryption
