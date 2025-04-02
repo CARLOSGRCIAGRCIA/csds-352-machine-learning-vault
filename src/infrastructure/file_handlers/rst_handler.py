@@ -1,4 +1,4 @@
-from typing import Dict
+from typing import Dict, Any
 from pathlib import Path
 from domain.entities import TechnicalDocument, DocumentType
 from datetime import datetime
@@ -7,7 +7,7 @@ import docutils.core
 
 
 class RSTHandler:
-    def __init__(self, source: str = "unknown"):
+    def __init__(self, source: str = "unknown") -> None:
         self.source = source
 
     def parse(self, file_path: str) -> TechnicalDocument:
@@ -32,13 +32,13 @@ class RSTHandler:
             source=self.source,
         )
 
-    def _extract_rst_metadata(self, content: str) -> Dict:
+    def _extract_rst_metadata(self, content: str) -> Dict[str, Any]:
         """Extrae metadatos básicos de archivos RST"""
-        metadata = {}
+        metadata: Dict[str, Any] = {}
         lines = content.split("\n")
 
         for i, line in enumerate(lines):
-            if line.strip() and all(c == "=" for c in line.strip()):
+            if line.strip() and all(c == "-" for c in line.strip()):
                 if i > 0:
                     metadata["title"] = lines[i - 1].strip()
                 break

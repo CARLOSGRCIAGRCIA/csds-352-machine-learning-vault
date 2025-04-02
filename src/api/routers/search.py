@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import List, Optional, cast
 from domain.entities import TechnicalDocument
 from domain.repositories import IDocumentRepository
 from domain.services import IEmbeddingService
@@ -16,12 +16,12 @@ class SearchResult(BaseModel):
     content_preview: str
     similarity: float
     type: str
-    source: Optional[str]
+    source: Optional[str] = None
 
 
 class SearchRequest(BaseModel):
     query: str
-    top_k: Optional[int] = 5
+    top_k: int = 5
     source: Optional[str] = None
     doc_type: Optional[str] = None
 
@@ -31,11 +31,10 @@ async def search_documents(
     request: SearchRequest,
     repo: IDocumentRepository = Depends(get_db),
     embedding_service: IEmbeddingService = Depends(get_embedding_service),
-):
+) -> List[SearchResult]:
     """Search for similar technical documents"""
     try:
         command = SearchDocumentsCommand(repo, embedding_service)
-
         filters = {}
         if request.source:
             filters["source"] = request.source
@@ -45,14 +44,14 @@ async def search_documents(
         results = command.execute(request.query, request.top_k, **filters)
 
         return [
-            {
-                "id": doc.id,
-                "title": doc.title,
-                "content_preview": doc.content[:200] + "...",
-                "similarity": 1 - doc.metadata.get("distance", 0),
-                "type": doc.document_type.value,
-                "source": doc.source,
-            }
+            SearchResult(
+                id=doc.id,
+                title=doc.title,
+                content_preview=doc.content[:200] + "...",
+                similarity=1 - float(doc.metadata.get("distance", 0)),
+                type=doc.document_type.value,
+                source=doc.source,
+            )
             for doc in results
         ]
     except Exception as e:

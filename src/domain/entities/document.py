@@ -1,7 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional, List
 from enum import Enum
+from typing import Any, Dict, Optional, List
 
 
 class DocumentType(str, Enum):
@@ -19,14 +19,14 @@ class TechnicalDocument:
     title: str
     file_path: str
     document_type: DocumentType
-    last_updated: Optional[datetime] = None  # Hacer opcional
-    metadata: Optional[dict] = None
+    last_updated: Optional[datetime] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
     version: Optional[str] = None
     dependencies: Optional[List[str]] = None
     api_references: Optional[List[str]] = None
     source: Optional[str] = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.metadata = self.metadata or {}
         self.dependencies = self.dependencies or []
         self.api_references = self.api_references or []

@@ -1,18 +1,17 @@
-from typing import Any, Dict
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.status import Status
+from typing import Any, Dict, Optional
 
 
 class ConsoleManager:
     def __init__(self) -> None:
         self.console = Console()
-        self._last_message = None
+        self._last_message: Optional[str] = None
 
-    def _print_unique(self, message: str, style: str = None):
-        """Prevent duplicate consecutive messages"""
+    def _print_unique(self, message: str, style: Optional[str] = None) -> None:
         if message != self._last_message:
-            if style:
+            if style is not None:
                 self.console.print(f"[{style}]{message}[/{style}]")
             else:
                 self.console.print(message)

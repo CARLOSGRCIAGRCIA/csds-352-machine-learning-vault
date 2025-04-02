@@ -7,7 +7,6 @@ from domain.services.embedding_service import TechnicalDocEmbeddingService
 from domain.entities import DocumentType
 from application.commands import ProcessDocumentsCommand, SearchDocumentsCommand
 from infrastructure.persistence import ChromaDocumentRepository
-
 from infrastructure.file_handlers import (
     MarkdownHandler,
     RSTHandler,
@@ -34,29 +33,34 @@ def process(
     db_path: str = typer.Option("data/tech_docs_db", help="Path to ChromaDB"),
     source: str = typer.Option("local", help="Source identifier"),
     batch_size: int = typer.Option(32, help="Batch size for processing"),
-):
+) -> None:
     """Process technical documentation from a directory"""
     try:
         repo = ChromaDocumentRepository(db_path)
         embedding_service = TechnicalDocEmbeddingService()
         command = ProcessDocumentsCommand(repo, embedding_service)
-
         documents = []
         for file_path in track(
             Path(directory).rglob("*"), description="Processing files"
         ):
             if file_path.suffix.lower() in HANDLERS:
-                handler = HANDLERS[file_path.suffix.lower()](source=source)
+                handler_class = HANDLERS[file_path.suffix.lower()]
+                handler_instance = handler_class(source=source)
+                if not hasattr(handler_instance, "parse"):
+                    console.print(
+                        f"[red]Handler {handler_class.__name__} has no 'parse' method[/red]"
+                    )
+                    continue
                 try:
-                    doc = handler.parse(str(file_path))
-                    documents.append(doc)
+                    doc = handler_instance.parse(str(file_path))
+                    if doc:
+                        documents.append(doc)
                 except Exception as e:
                     console.print(f"[red]Error processing {file_path}: {str(e)}[/red]")
 
         if not documents:
             console.print("[yellow]No documents found to process[/yellow]")
             return
-
         console.print(f"Processing {len(documents)} documents...")
         processed_ids = command.execute_batch(documents, batch_size)
         console.print(
@@ -76,7 +80,7 @@ def search(
     doc_type: Optional[str] = typer.Option(
         None, help=f"Filter by document type ({', '.join(VALID_DOC_TYPES)})"
     ),
-):
+) -> None:
     """Search technical documentation"""
     try:
         repo = ChromaDocumentRepository(db_path)
@@ -97,14 +101,13 @@ def search(
 
         results = command.execute(query, top_k, **filters)
 
-        console.print(f"[bold]Results for '{query}':[/bold]\n")
         for i, doc in enumerate(results, 1):
             console.print(f"[bold]{i}. {doc.title}[/bold]")
             console.print(
-                f"[dim]Source: {doc.source} | Type: {doc.document_type.value}[/dim]"
+                f"[dim]|Source: {doc.source} | Type: {doc.document_type.value}[/dim]"
             )
-            console.print(f"[blue]{doc.file_path}[/blue]")
-            console.print(doc.content[:200] + "...\n")
+            console.print(f"[blue]|{doc.file_path}[/blue]")
+            console.print(doc.content[:200] + "....\n")
     except Exception as e:
         console.print(f"[red]Error: {str(e)}[/red]")
         raise typer.Exit(1)

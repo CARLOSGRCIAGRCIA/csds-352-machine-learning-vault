@@ -48,36 +48,43 @@ async def process_uploaded_file(
     source: str = "upload",
     repo: IDocumentRepository = Depends(get_db),
     embedding_service: IEmbeddingService = Depends(get_embedding_service),
-):
+) -> DocumentResponse:
     """Process a single uploaded file"""
     try:
+        if file.filename is None:
+            raise HTTPException(400, detail="Filename is required")
+
         file_ext = os.path.splitext(file.filename)[1].lower().lstrip(".")
         if file_ext not in HANDLERS:
             raise HTTPException(400, detail="Unsupported file type")
-
         handler_class = HANDLERS[file_ext]
+
         handler = handler_class(source=source)
+
+        # Verificar que handler tiene el método parse
+        if not hasattr(handler, "parse"):
+            raise HTTPException(
+                500, detail=f"Handler {handler_class.__name__} has no 'parse' method"
+            )
 
         temp_path = f"temp_{file.filename}"
         with open(temp_path, "wb") as f:
             f.write(file.file.read())
-
         document = handler.parse(temp_path)
         os.remove(temp_path)
-
         command = ProcessDocumentsCommand(repo, embedding_service)
         doc_id = command.execute([document])[0]
 
-        return {
-            "id": doc_id,
-            "title": document.title,
-            "type": document.document_type.value,
-            "source": document.source,
-            "version": document.version,
-            "file_path": document.file_path,
-            "last_updated": (
+        return DocumentResponse(
+            id=doc_id,
+            title=document.title,
+            type=document.document_type.value,
+            source=document.source,
+            version=document.version,
+            file_path=document.file_path,
+            last_updated=(
                 document.last_updated.isoformat() if document.last_updated else None
             ),
-        }
+        )
     except Exception as e:
         raise HTTPException(500, detail=str(e))

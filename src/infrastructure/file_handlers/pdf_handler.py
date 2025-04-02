@@ -1,15 +1,21 @@
-from pypdf import PdfReader
-from pdfminer.high_level import extract_text
 import io
 import logging
 from domain.entities import TechnicalDocument, DocumentType
 from datetime import datetime
-from typing import Optional
 from pathlib import Path
+from typing import Optional, cast, Any
+from pypdf import PdfReader
+
+try:
+    from pdfminer.high_level import extract_text
+except ImportError:
+    # Fixed return type for extract_text function
+    def extract_text(x: Any) -> str:
+        return ""
 
 
 class PDFHandler:
-    def __init__(self, source: str = "unknown"):
+    def __init__(self, source: str = "unknown") -> None:
         self.source = source
         self.logger = logging.getLogger(__name__)
 
@@ -17,13 +23,10 @@ class PDFHandler:
         """Improved PDF parsing with multiple extraction methods"""
         try:
             text = self._extract_with_pypdf(file_path)
-
             if not text.strip():
                 text = self._extract_with_pdfminer(file_path)
-
             if not text.strip():
                 text = self._extract_with_ocr(file_path)
-
             if not text.strip():
                 raise ValueError("PDF contains no extractable text")
 
@@ -83,6 +86,9 @@ class PDFHandler:
         """Extract title from PDF metadata"""
         try:
             reader = PdfReader(file_path)
-            return reader.metadata.get("/Title", Path(file_path).stem)
+            if reader.metadata is None:
+                return Path(file_path).stem
+            title = reader.metadata.get("/Title", None)
+            return str(title) if title is not None else Path(file_path).stem
         except Exception:
             return Path(file_path).stem

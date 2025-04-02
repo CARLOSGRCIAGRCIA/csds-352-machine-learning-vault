@@ -1,14 +1,17 @@
 import chromadb
 import numpy as np
-from typing import List, Optional, Dict
+from numpy.typing import NDArray
+from typing import List, Optional, Dict, Any, cast, Sequence
 from chromadb.config import Settings
+from chromadb.api.types import QueryResult, GetResult, Where
 from domain.entities import TechnicalDocument, DocumentType
 from domain.repositories import IDocumentRepository
 from datetime import datetime
+from chromadb.api.models import Collection
 
 
 class ChromaDocumentRepository(IDocumentRepository):
-    def __init__(self, db_path: str, collection_name: str = "tech_docs"):
+    def __init__(self, db_path: str, collection_name: str = "tech_docs") -> None:
         self.client = chromadb.PersistentClient(
             path=db_path, settings=Settings(anonymized_telemetry=False)
         )
@@ -20,23 +23,47 @@ class ChromaDocumentRepository(IDocumentRepository):
 
     def add_document(self, document: TechnicalDocument, embedding: np.ndarray) -> str:
         metadata = self._create_metadata(document)
+        if not isinstance(embedding, np.ndarray):
+            raise ValueError("Embedding must be a numpy array")
+
+        embedding_list = embedding.astype(float).tolist()
+
         try:
             self.collection.add(
                 ids=[document.id],
+                embeddings=[embedding_list],
                 documents=[document.content],
                 metadatas=[metadata],
-                embeddings=[embedding.tolist()],
             )
             return document.id
         except Exception as e:
             raise RuntimeError(f"Failed to add document: {str(e)}")
 
     def search_similar(
-        self, embedding: np.ndarray, top_k: int = 5, **filters
+        self, embedding: NDArray[np.float32], top_k: int = 5, **filters: Any
     ) -> List[TechnicalDocument]:
         try:
+            where_clause: Optional[Where] = None
+            if filters:
+                where_dict: Dict[str, Dict[str, str]] = {}
+                for k, v in filters.items():
+                    where_dict[k] = {"$eq": str(v)}
+                where_clause = cast(Where, where_dict)
+
+            # Asegurar que el embedding es correcto
+            if not isinstance(embedding, np.ndarray):
+                raise ValueError("Embedding must be a numpy array")
+
+            embedding_list = embedding.astype(float).tolist()
+
+            # Verificar que es una lista plana de números
+            if not all(isinstance(x, (float, int)) for x in embedding_list):
+                raise ValueError("Embedding must contain only numerical values")
+
             results = self.collection.query(
-                query_embeddings=[embedding.tolist()], n_results=top_k, where=filters
+                query_embeddings=[embedding_list],  # Lista de listas de números
+                n_results=top_k,
+                where=where_clause,
             )
             return self._convert_results_to_documents(results)
         except Exception as e:
@@ -51,7 +78,7 @@ class ChromaDocumentRepository(IDocumentRepository):
         except Exception as e:
             raise RuntimeError(f"Failed to get document: {str(e)}")
 
-    def _create_metadata(self, document: TechnicalDocument) -> Dict:
+    def _create_metadata(self, document: TechnicalDocument) -> Dict[str, str]:
         return {
             "title": document.title,
             "type": document.document_type.value,
@@ -66,71 +93,107 @@ class ChromaDocumentRepository(IDocumentRepository):
             "file_path": document.file_path,
             "last_updated": (
                 document.last_updated.isoformat()
-                if hasattr(document.last_updated, "isoformat")
+                if document.last_updated and hasattr(document.last_updated, "isoformat")
                 else ""
             ),
         }
 
-    def _convert_results_to_documents(self, results: dict) -> List[TechnicalDocument]:
-        documents = []
+    def _convert_results_to_documents(
+        self, results: QueryResult
+    ) -> List[TechnicalDocument]:
+        documents: List[TechnicalDocument] = []
+        if not results["ids"] or len(results["ids"]) == 0:
+            return documents
+
         for i in range(len(results["ids"][0])):
+            if not results["metadatas"] or len(results["metadatas"]) == 0:
+                continue
             metadata = results["metadatas"][0][i]
             try:
-                last_updated = (
-                    datetime.fromisoformat(metadata["last_updated"])
-                    if metadata.get("last_updated")
-                    else None
-                )
+                last_updated = None
+                if metadata.get("last_updated") and isinstance(
+                    metadata["last_updated"], str
+                ):
+                    last_updated = datetime.fromisoformat(metadata["last_updated"])
             except (ValueError, AttributeError):
                 last_updated = None
+
+            if (
+                not results["documents"]
+                or len(results["documents"]) == 0
+                or not results["ids"]
+                or len(results["ids"]) == 0
+            ):
+                continue
 
             documents.append(
                 TechnicalDocument(
                     id=results["ids"][0][i],
                     content=results["documents"][0][i],
-                    title=metadata.get("title", ""),
-                    file_path=metadata.get("file_path", ""),
-                    document_type=DocumentType(metadata.get("type", "markdown")),
+                    title=str(metadata.get("title", "")),
+                    file_path=str(metadata.get("file_path", "")),
+                    document_type=DocumentType(str(metadata.get("type", "markdown"))),
                     last_updated=last_updated,
-                    metadata=metadata,
-                    version=metadata.get("version"),
+                    metadata=dict(metadata),
+                    version=(
+                        str(metadata.get("version", ""))
+                        if metadata.get("version")
+                        else None
+                    ),
                     dependencies=(
-                        metadata.get("dependencies", "").split(",")
+                        str(metadata.get("dependencies", "")).split(",")
                         if metadata.get("dependencies")
+                        and isinstance(metadata.get("dependencies"), str)
                         else []
                     ),
                     api_references=(
-                        metadata.get("api_refs", "").split(",")
+                        str(metadata.get("api_refs", "")).split(",")
                         if metadata.get("api_refs")
+                        and isinstance(metadata.get("api_refs"), str)
                         else []
                     ),
-                    source=metadata.get("source"),
+                    source=(
+                        str(metadata.get("source", ""))
+                        if metadata.get("source")
+                        else None
+                    ),
                 )
             )
         return documents
 
-    def _convert_get_result_to_document(self, result: dict) -> TechnicalDocument:
+    def _convert_get_result_to_document(self, result: GetResult) -> TechnicalDocument:
+        if not result["metadatas"] or not result["ids"] or not result["documents"]:
+            raise ValueError("Invalid result structure")
+
         metadata = result["metadatas"][0]
+        last_updated = None
+        if metadata.get("last_updated") and isinstance(metadata["last_updated"], str):
+            try:
+                last_updated = datetime.fromisoformat(metadata["last_updated"])
+            except ValueError:
+                last_updated = None
+
         return TechnicalDocument(
             id=result["ids"][0],
             content=result["documents"][0],
-            title=metadata["title"],
-            file_path=metadata["file_path"],
-            document_type=DocumentType(metadata["type"]),
-            last_updated=(
-                datetime.fromisoformat(metadata["last_updated"])
-                if metadata["last_updated"]
-                else None
+            title=str(metadata.get("title", "")),
+            file_path=str(metadata.get("file_path", "")),
+            document_type=DocumentType(str(metadata.get("type", "markdown"))),
+            last_updated=last_updated,
+            metadata=dict(metadata),
+            version=(
+                str(metadata.get("version", "")) if metadata.get("version") else None
             ),
-            metadata=metadata,
-            version=metadata["version"] or None,
             dependencies=(
-                metadata["dependencies"].split(",")
-                if metadata["dependencies"]
-                else None
+                str(metadata["dependencies"]).split(",")
+                if metadata.get("dependencies")
+                and isinstance(metadata["dependencies"], str)
+                else []
             ),
             api_references=(
-                metadata["api_refs"].split(",") if metadata["api_refs"] else None
+                str(metadata["api_refs"]).split(",")
+                if metadata.get("api_refs") and isinstance(metadata["api_refs"], str)
+                else []
             ),
-            source=metadata["source"] or None,
+            source=str(metadata.get("source", "")) if metadata.get("source") else None,
         )

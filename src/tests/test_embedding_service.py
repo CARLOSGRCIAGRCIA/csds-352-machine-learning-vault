@@ -1,24 +1,24 @@
-import pytest
+from domain.services.embedding_service import TechnicalDocEmbeddingService
+from domain.entities import TechnicalDocument, DocumentType
 import numpy as np
-from lib.embedding_service import EmbeddingService
 
 
-def test_embed_text():
-    service = EmbeddingService()
-    embedding = service.embed_text("This is a test sentence.")
-
+def test_generate_embedding() -> None:
+    service = TechnicalDocEmbeddingService()
+    embedding = service.generate_embedding("test text")
     assert isinstance(embedding, np.ndarray)
-    assert len(embedding) > 0
+    assert embedding.shape[0] > 0
 
 
-def test_embed_documents():
-    service = EmbeddingService()
-    documents = [
-        "First document",
-        "Second document with more text",
-        "Third and final document",
-    ]
-
-    embeddings = service.embed_documents(documents)
-    assert isinstance(embeddings, np.ndarray)
-    assert embeddings.shape[0] == len(documents)
+def test_generate_document_embedding() -> None:
+    service = TechnicalDocEmbeddingService()
+    doc = TechnicalDocument(
+        id="test",
+        content="test content",
+        title="test",
+        file_path="test.txt",
+        document_type=DocumentType.PLAIN_TEXT,
+    )
+    embedding = service.generate_document_embedding(doc)
+    assert isinstance(embedding, np.ndarray)
+    assert embedding.shape[0] > 0
