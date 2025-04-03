@@ -11,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 
 class IEmbeddingService(ABC):
-    # Añadir estos atributos a la clase base
     model: SentenceTransformer
     embedding_dim: int
 

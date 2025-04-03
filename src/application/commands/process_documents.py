@@ -17,7 +17,6 @@ class ProcessDocumentsCommand:
     def execute(self, documents: List[TechnicalDocument]) -> List[str]:
         processed_ids = []
         try:
-            # Generar embeddings por lotes
             embeddings = self.embedding_service.generate_batch_embeddings(documents)
 
             for doc, emb in zip(documents, embeddings):

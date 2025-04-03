@@ -3,16 +3,18 @@ import logging
 from domain.entities import TechnicalDocument, DocumentType
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, cast, Any
+from typing import Optional, cast, Any, Callable 
 from pypdf import PdfReader
 
 try:
-    from pdfminer.high_level import extract_text
+    from pdfminer.high_level import extract_text as pdfminer_extract_text
+    extract_text: Callable[[Any], str] = cast(
+        Callable[[Any], str],
+        pdfminer_extract_text
+    )
 except ImportError:
-    # Fixed return type for extract_text function
     def extract_text(x: Any) -> str:
         return ""
-
 
 class PDFHandler:
     def __init__(self, source: str = "unknown") -> None:

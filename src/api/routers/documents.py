@@ -61,7 +61,6 @@ async def process_uploaded_file(
 
         handler = handler_class(source=source)
 
-        # Verificar que handler tiene el método parse
         if not hasattr(handler, "parse"):
             raise HTTPException(
                 500, detail=f"Handler {handler_class.__name__} has no 'parse' method"
