@@ -13,28 +13,30 @@ from chromadb.api.models import Collection
 class ChromaDocumentRepository(IDocumentRepository):
     def __init__(self, db_path: str, collection_name: str = "tech_docs") -> None:
         self.client = chromadb.PersistentClient(
-            path=db_path, settings=Settings(anonymized_telemetry=False))
+            path=db_path, settings=Settings(anonymized_telemetry=False)
+        )
         self.collection = self.client.get_or_create_collection(
             name=collection_name,
             metadata={"hnsw:space": "cosine"},
             embedding_function=None,
         )
 
-    def add_document(self, document: TechnicalDocument, embedding: NDArray[np.float32]) -> str:
+    def add_document(
+        self, document: TechnicalDocument, embedding: NDArray[np.float32]
+    ) -> str:
         metadata = self._create_metadata(document)
-        
+
         if embedding.ndim != 1:
             embedding = embedding.reshape(-1)
         embedding_list: List[float] = cast(
-            List[float], 
-            embedding.astype(float).tolist() 
+            List[float], embedding.astype(float).tolist()
         )
         embedding_sequence: Sequence[float] = embedding_list
 
         try:
             self.collection.add(
                 ids=[document.id],
-                embeddings=[embedding_sequence], 
+                embeddings=[embedding_sequence],
                 documents=[document.content],
                 metadatas=[metadata],
             )
@@ -49,14 +51,14 @@ class ChromaDocumentRepository(IDocumentRepository):
             where_clause: Optional[Where] = None
             if filters:
                 where_dict: Dict[str, Dict[str, str]] = {
-                    k: {"$eq": str(v)} for k, v in filters.items()}
+                    k: {"$eq": str(v)} for k, v in filters.items()
+                }
                 where_clause = cast(Where, where_dict)
 
             if embedding.ndim != 1:
                 embedding = embedding.reshape(-1)
             embedding_list: List[float] = cast(
-                List[float],
-                embedding.astype(float).tolist() 
+                List[float], embedding.astype(float).tolist()
             )
             embedding_sequence: Sequence[float] = embedding_list
 
