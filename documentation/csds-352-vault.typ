@@ -3,7 +3,7 @@
 
 #mainTitle(
   title: "CSDS-352 Vault",
-  subtitle: "Jane Doe <jane.doe@jala.university>",
+  subtitle: "Carlos Garcia carlos.garcia@jala.university",
   content: [
     #v(160pt)
     #contentBox(

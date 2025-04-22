@@ -163,6 +163,7 @@ ipython_config.py
 
 # PEP 582; used by e.g. github.com/David-OConnor/pyflow and github.com/pdm-project/pdm
 __pypackages__/
+tech_docs_db/
 
 # Celery stuff
 celerybeat-schedule
@@ -176,6 +177,8 @@ celerybeat.pid
 .venv
 env/
 venv/
+myenv123/
+myenv/
 ENV/
 env.bak/
 venv.bak/
